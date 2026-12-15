@@ -1,6 +1,8 @@
 # Iron Circuit
 
-Open **dist/Iron Circuit.html** in a desktop browser with WebGL 2 enabled. Everything needed to play is inside the HTML file. You can move it anywhere and play offline.
+**Play online: https://umunero.github.io/iron-circuit/**
+
+Or open **dist/Iron Circuit.html** in a desktop browser with WebGL 2 enabled. Everything needed to play is inside the HTML file. You can move it anywhere and play offline.
 
 ## Play
 
@@ -104,7 +106,7 @@ npm test
 npm run build
 ```
 
-Open the resulting **dist/Iron Circuit.html**. The root index.html file is a build template. The combat tests include a simulation of 28,000 updates with simultaneous movement and strikes.
+Open the resulting **dist/Iron Circuit.html**. The root index.html file is a build template. Every push to `main` rebuilds the game and publishes it to GitHub Pages (see `.github/workflows/pages.yml`). The combat tests include a simulation of 28,000 updates with simultaneous movement and strikes.
 
 | File | Purpose |
 | --- | --- |
