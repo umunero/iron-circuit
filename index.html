@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#080b11">
+<title>Iron Circuit • Robot Combat</title>
+<style>
+/*fonts*//*style*/</style></head>
+<body class="duel">
+<header>
+<div class="brand"><svg viewBox="0 0 44 36" aria-hidden="true"><path d="M1 17 12 2h29l-5 7H16l-6 8 6 9h10l4-6H17l5-7h21L30 33H12z"/><path d="M0 33 6 24l5 7-2 2z"/></svg>IRON<i>CIRCUIT</i></div>
+<div class="mode" role="group" aria-label="Game mode"><button data-mode="solo"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="15" rx="4"/><path d="M12 3v3M9 12v2m6-2v2M9 18h6"/></svg>Vs CPU</button><button data-mode="duel" class="on"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2c0-5 14-5 14 0v2m0-17c5 0 5 8 0 8m2 3c4 0 4 4 4 6"/></svg>2 Players</button></div>
+<div class="nav">
+<label hidden class="level" data-level="1" title="Opponent difficulty"><span class="bars"><i></i><i></i><i></i></span><span id="levelName">Normal</span><svg viewBox="0 0 16 16"><path d="m3 6 5 5 5-5"/></svg><select id="difficulty" aria-label="Opponent difficulty"><option>Easy</option><option selected>Normal</option><option>Hard</option></select></label>
+<hr hidden id="sep"/>
+<button id="camera" aria-label="Switch camera" title="Camera (V)"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m16 10 6-3v10l-6-3z"/></svg><span id="cameraName">Ringside</span></button>
+<button class="icon" id="sound" title="Mute sound (M)" aria-label="Mute sound"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor" stroke-width="1"/><path id="soundPath" d="M16 9q3 3 0 6M19 6q6 6 0 12"/></svg></button>
+<button class="icon" id="pause" title="Pause (P)" aria-label="Pause"><svg viewBox="0 0 24 24"><path id="pausePath" d="M7 5v14m10-14v14" stroke-width="4" stroke-linecap="square"/></svg></button>
+<button class="icon" id="expand" title="Fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24"><path id="expandPath" d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
+</div>
+</header>
+<main id="arena" aria-label="Robot combat ring">
+<img alt="" hidden id="backdrop" src="arena.webp"><canvas id="view"></canvas><canvas id="effects"></canvas><div id="shade"></div><div id="split"></div>
+<div id="picker">
+ <div class="selectTitle"><i></i>Fighter select<i></i></div>
+ <div id="pick0" data-player="0" class="fighter"><div class="hotkeys">A &nbsp; D</div><button data-cycle="-1" aria-label="Player 1 previous fighter"><svg viewBox="0 0 20 28"><path d="M14 4 4 14l10 10" /></svg></button><div class="choice" aria-live="polite"></div><button data-cycle="1" aria-label="Player 1 next fighter"><svg viewBox="0 0 20 28"><path d="M6 4l10 10L6 24" /></svg></button></div><div id="pick1" data-player="1" class="fighter"><div class="hotkeys">← &nbsp; →</div><button data-cycle="-1" aria-label="Player 2 previous fighter"><svg viewBox="0 0 20 28"><path d="M14 4 4 14l10 10" /></svg></button><div class="choice" aria-live="polite"></div><button data-cycle="1" aria-label="Player 2 next fighter"><svg viewBox="0 0 20 28"><path d="M6 4l10 10L6 24" /></svg></button></div>
+</div>
+<div id="hud" hidden>
+<div class="team" id="player"></div>
+<div class="clock"><div id="round">ROUND 1</div><div id="time">60</div></div>
+<div class="team right" id="cpu"></div>
+</div>
+<div id="vs"><span>VS</span></div>
+<div id="actions"><button class="primary" id="start" title="Start fight (Enter)">Start fight <svg viewBox="0 0 28 24" aria-hidden="true"><path d="M0 2h8l8 10-8 10H0l8-10zm12 0h8l8 10-8 10h-8l8-10z"/></svg></button><button id="reselect" class="secondary" hidden>Fighter select</button></div>
+<div id="announcement" aria-live="polite" hidden><strong></strong><small></small></div>
+<button id="finisher" hidden aria-live="assertive">
+ <span class="finishTag"><b id="pilot"></b><i></i><span id="remaining">4.0s</span></span>
+ <span class="finishAction"><kbd id="finishKey">R</kbd><span><small>Finisher</small><strong id="finishName"></strong></span>
+ <svg viewBox="0 0 32 24"><path d="m4 2 9 10-9 10m13-20 9 10-9 10"/></svg></span>
+ <span class="countdown"><i id="fuse"></i></span>
+</button>
+<div id="special" hidden><div class="take"><span id="beat"></span><strong id="moveName"></strong></div></div>
+<div id="overlay" hidden><h1>PAUSED</h1><div class="info">Win two rounds. At the bell, core health wins, then remaining armor.<br>Double-tap a direction to dash. Hold Space (P1) or Shift (P2) to guard.<br>Tap left or right while guarding to dodge. Rest to recover yellow stamina.<div class="guide"><b>Low kick</b> (T / U) targets a leg. Catch a kick in progress to stagger your rival.<br><b>Push kick</b> (Y / O) drives the opponent back.<br>Hold <b>left or right</b> with a cross to target that arm or a low kick to target that leg.<br>Damaged arms lose punching and blocking power. Leg damage slows movement and kicks.<br>When armor bursts, hits damage the core. At zero core, the winner has 4 seconds<br>to finish with <b>R</b> (P1), <b>I</b> (P2) or a tap. Each part regains 25 between rounds.</div></div><button class="primary" id="resume">Resume</button><button class="secondary" id="restart">Fighter select</button></div>
+<div id="noGL" hidden>3D rendering is unavailable. Open this game in a browser with WebGL 2 and hardware acceleration enabled.</div>
+</main>
+<footer aria-label="Controls"></footer>
+<script>/*entry*/</script>
+</body></html>

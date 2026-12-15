@@ -1,0 +1,10 @@
+The built-in OpenAI image generation tool created the crowd and grandstand backdrop. The packaged asset is arena.webp. The robots, boxing ring, lighting, animation and effects are rendered in code.
+
+Generation prompt
+
+Use case: stylized-concept
+Asset type: a single ultrawide 2.5:1 cinematic 3D game environment background matte, 2400 x 960.
+Primary request: The opposite grandstand and ceiling of a packed, dark, underground industrial robot boxing arena built inside an enormous abandoned steel foundry. Seen straight out from the CENTER of the ring at ringside eye level. Only the distant spectators and architecture are visible. The fighters and the entire boxing ring will be rendered separately.
+Composition: panoramic perfectly centered, level, head-on symmetrical view. The top 30% is black exposed industrial steel rafters and lighting trusses in shadow. At 32% from top, banks of dazzling small white sports floodlights pointed down at us on the left and right. Smoky haze and shafts of light, dust. Dark central negative space between the two lightbanks. The middle is industrial catwalks and a packed crowd of thousands of distant spectators in tiered metal bleachers, hundreds of tiny pinpricks of camera flashes, gritty atmosphere and depth. The bottom 30% is filled to the very bottom edge by a rowdy watching crowd of dark backlit spectator silhouettes, some raising fists. No floor visible at all, as if our camera is right in front of the crowd. No foreground objects.
+Color palette: deep blue-black shadows. Cool cyan blue LED accent light strips along balcony rails on the left side and hot red-orange LED strips on the right. Restrained colors, cinematic steel blue haze and white lighting in the middle. Moody dark low key, very high production value, immersive, atmospheric realistic AAA game environment, detailed but slightly out of focus like a sports broadcast with a shallow depth of field.
+Avoid: any text, letters, numbers, screens, fighters, robots, ring, boxing ropes, foreground barriers, arena floor, stage, logos, watermark, HUD, interface, illustration, people facing away from camera in the foreground.
