@@ -2,6 +2,7 @@
 export const roster = [
   {
     name: 'Vector',
+    animal: 'Wolf',
     role: 'All-rounder',
     number: '01',
     speed: 4,
@@ -14,6 +15,7 @@ export const roster = [
   },
   {
     name: 'Havoc',
+    animal: 'Tiger',
     role: 'Power hitter',
     number: '08',
     speed: 3,
@@ -26,6 +28,7 @@ export const roster = [
   },
   {
     name: 'Volt',
+    animal: 'Fennec fox',
     role: 'Outboxer',
     number: '17',
     speed: 5,
@@ -38,6 +41,7 @@ export const roster = [
   },
   {
     name: 'Onyx',
+    animal: 'Bear',
     role: 'Heavy guard',
     number: '24',
     speed: 3,

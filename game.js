@@ -10,6 +10,10 @@ import {
 } from './finisher.js'
 import { makeFeedback } from './feedback.js'
 import { roster } from './roster.js'
+let furry = location.hash === '#furry'
+try {
+  furry ||= localStorage.getItem('cast') === 'furry'
+} catch {}
 const picks = [0, 1],
   cameras = ['Ringside', 'Chase', 'Visor'],
   tapTimes = new Map()
@@ -120,11 +124,30 @@ function updateSelect() {
     const owner = i ? (duel ? 'P2' : 'CPU') : 'P1'
     const hatch = i && picks[0] === model ? ' • Silver' : ''
     card.querySelector('.choice').innerHTML =
-      `<div class="unit-name"><b>${owner}</b><strong>${spec.name}</strong><i>${spec.role}${hatch}</i></div>
+      `<div class="unit-name"><b>${owner}</b><strong>${spec.name}</strong><i>${furry ? spec.animal + ' • ' : ''}${spec.role}${hatch}</i></div>
    <div class="stats">${['speed', 'power', 'armor'].map((k) => '<div><span>' + k + '</span><div class="scale">' + Array.from({ length: 5 }, (_, n) => '<i class="' + (n < spec[k] ? 'lit' : '') + '"></i>').join('') + '</div></div>').join('')}</div>`
     hud[i].el.querySelector('.name').textContent = spec.name
     for (const el of [card, hud[i].el, $$('.pad')[i]]) if (el) accents(el, model)
   }
+}
+function recast(on, quiet = false) {
+  if (state !== 'ready') return
+  furry = on
+  view.cast(on)
+  // A #furry link opens that cast without replacing the player's saved choice.
+  if (!quiet) {
+    sound('tap')
+    try {
+      localStorage.setItem('cast', on ? 'furry' : 'robots')
+    } catch {}
+  }
+  for (const b of $$('[data-cast]')) {
+    const active = furry === (b.dataset.cast === 'furry')
+    b.classList.toggle('on', active)
+    b.setAttribute('aria-pressed', active)
+  }
+  id('arena').setAttribute('aria-label', on ? 'Furry combat ring' : 'Robot combat ring')
+  updateSelect()
 }
 function choose(i, dir) {
   if (state !== 'ready') return
@@ -187,7 +210,7 @@ function update() {
   if (cinema) {
     const impact = stageTime >= CONTACT
     id('special').classList.toggle('struck', impact)
-    setText(id('beat'), impact ? 'Core offline' : fighters[winner].spec.name + '  /  Finisher')
+    setText(id('beat'), impact ? (furry ? 'Down for the count' : 'Core offline') : fighters[winner].spec.name + '  /  Finisher')
   }
   setText(id('time'), Math.ceil(clock))
   id('time').classList.toggle('urgent', clock <= 10)
@@ -200,7 +223,7 @@ function update() {
     meter(h.shell, f.shell)
     meter(h.core, f.hp)
     h.exposed.hidden = !!f.shell
-    setText(h.exposed, f.hp ? 'Core exposed' : 'Offline')
+    setText(h.exposed, f.hp ? 'Core exposed' : furry ? 'Down' : 'Offline')
     h.el.classList.toggle('open', !f.shell)
     h.el.classList.toggle('critical', f.hp <= 25)
     h.stamina.style.transform = 'scaleX(' + f.stamina / 100 + ')'
@@ -361,7 +384,7 @@ function finish() {
   if (winner !== -1) fighters[winner].wins++
   const name = winner >= 0 ? fighters[winner].spec.name.toUpperCase() : ''
   announce(
-    winner < 0 ? 'DRAW' : special ? 'SHUTDOWN' : a.hp * b.hp === 0 ? 'K.O.' : 'TIME',
+    winner < 0 ? 'DRAW' : special && !furry ? 'SHUTDOWN' : a.hp * b.hp === 0 ? 'K.O.' : 'TIME',
     winner < 0 ? 'EVEN ROUND' : name + ' WINS THE ROUND',
   )
   sound(special ? 'victory' : 'bell', winner)
@@ -521,6 +544,11 @@ function bind() {
       if (!e.repeat) activate(duel && k === 'KeyI' ? 1 : 0)
       return
     }
+    if (k === 'KeyC') {
+      e.preventDefault()
+      if (!e.repeat) recast(!furry)
+      return
+    }
     if (k === 'KeyV') {
       e.preventDefault()
       if (!e.repeat) switchCamera()
@@ -575,6 +603,11 @@ function bind() {
     $('.level').dataset.level = $level.selectedIndex
     $level.blur()
   }
+  for (const b of $$('[data-cast]'))
+    b.onclick = () => {
+      recast(b.dataset.cast === 'furry')
+      b.blur()
+    }
   id('expand').hidden = !document.fullscreenEnabled
   id('expand').onclick = fullscreen
   id('expand').title = 'Fullscreen'
@@ -624,6 +657,7 @@ async function init() {
     return
   }
   reset()
+  recast(furry, true)
   bind()
   new ResizeObserver(() => {
     view.resize(duel)

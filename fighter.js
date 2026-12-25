@@ -14,6 +14,8 @@ import {
 } from './hardware.js'
 import { makeShell, reactor, shoulderJoint } from './shell.js'
 import { defense } from './combat.js'
+import { beastParts } from './beast.js'
+import { furSurface } from './fur.js'
 import * as T from 'three'
 import {
   Piece,
@@ -607,7 +609,7 @@ function resolveKick(r, o, f, other) {
   foot.position.copy(shoe)
 }
 
-export function createRobot(scene, model, alt = false) {
+export function createRobot(scene, model, alt = false, furry = false) {
   const cpu = model % 2 === 1
   const base = new T.Group()
   scene.add(base)
@@ -623,14 +625,15 @@ export function createRobot(scene, model, alt = false) {
   const bright = [ice, heat, metal(0xdaffbc, 0.1, 0.2, 2.32), metal(0xffb560, 0.1, 0.21, 2.53)][model]
   base.rotation.y = cpu ? -PI : 0
   const rig = makeShell(scene, base)
-  const hips = pelvis(root, M, S, L, cpu),
-    torso = hull(root, M, S, H, L, bright, cpu, rig),
-    head = helmet(root, M, S, H, L, bright, cpu, model, rig)
+  const beast = furry ? beastParts(root, rig, model, alt, { M, S, H, L, bright }) : null
+  const hips = beast ? beast.hips() : pelvis(root, M, S, L, cpu),
+    torso = beast ? beast.torso() : hull(root, M, S, H, L, bright, cpu, rig),
+    head = beast ? beast.head() : helmet(root, M, S, H, L, bright, cpu, model, rig)
   if (cpu) {
     torso.scale.set(1.065, 1.01, 1.12)
     head.scale.setScalar(1.04)
   }
-  const sides = [1, -1].map((s) => ({
+  const sides = [1, -1].map((s) => beast ? { s, ...beast.side(s) } : ({
     s,
     pad: shoulder(root, M, S, H, L, cpu, s, model, rig),
     upper: arm(root, M, S, L, cpu, s),
@@ -863,6 +866,7 @@ export function createRobot(scene, model, alt = false) {
       fist.scale.setScalar(size)
       pad.scale.setScalar([0.896, 0.935, 0.906, 0.981][model])
     }
+    beast?.animate(f, t)
   }
   function connect() {
     for (const { s, upper, lower, fist, anchor, load, ext } of sides) {
@@ -885,6 +889,7 @@ export function createRobot(scene, model, alt = false) {
   rig.resetShell()
   return {
     base,
+    model,
     root,
     torso,
     hips,
@@ -908,8 +913,10 @@ export function suit(robot) {
     leftLeg: armorSurface(),
     rightLeg: armorSurface(),
   }
+  const coats = {}
   function bind(part, k) {
     part.traverse((o) => {
+      if (o.geometry?.attributes.pelt) o.material = coats[k] ??= furSurface(panels[k].userData)
       if (o.geometry?.attributes.finish) o.material = panels[k]
     })
   }
