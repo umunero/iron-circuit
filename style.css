@@ -1348,6 +1348,13 @@ footer {
   transform: skew(-9deg);
   background: repeating-linear-gradient(to right, var(--gold) 0 0.21em, transparent 0.21em 0.365em);
 }
+.mode.cast {
+  position: absolute;
+  top: 13.4%;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: auto;
+}
 .fighter {
   position: absolute;
   bottom: 4.4%;
@@ -1504,6 +1511,11 @@ footer {
   .selectTitle {
     top: 8%;
     font-size: 4vw;
+  }
+  .mode.cast {
+    position: absolute;
+    top: 13.5%;
+    transform: translateX(-50%);
   }
   #picker {
     font-size: 1.52vw;

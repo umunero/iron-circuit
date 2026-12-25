@@ -41,6 +41,10 @@ While you hold a direction, the Cross and Low kick buttons show which arm or leg
 
 You can also hold the on-screen controls. Press **P** to pause and choose **Fighter Select** to change robots. Press **M** to toggle sound. Use the upper-right expand icon for fullscreen.
 
+## Furry fighters
+
+Press **C** on the select screen, or use the **Robots / Furry** switch, to swap the machines for animals. Vector becomes a wolf, Havoc a tiger, Volt a fennec fox and Onyx a bear. They keep the same ratings, moves and hit ranges. Armor still breaks off, but finishers end in a knockdown: furry fighters stay in one piece and shed fur instead of oil. The choice is remembered, and adding `#furry` to the address opens the game with them selected.
+
 ## Armor and finishers
 
 Each fighter starts a round with two full bars. **Armor** is the segmented top bar in your fighter's color. **Core** is the green bar underneath. The first 100 points of armor absorb strikes. The punch that empties this bar blows the plates off the machine and leaves the core at 100. Further hits damage the core directly. The core bar turns red at 25 or below.
@@ -118,6 +122,8 @@ Open the resulting **dist/Iron Circuit.html**. The root index.html file is a bui
 | reactor.js | Charged fist, lightning and shockwaves |
 | feedback.js | Guard state, impact results, combo and armor notices |
 | fighter.js | Robot parts, first-person gloves and joint poses |
+| beast.js | Furry fighters: anatomy, markings, clothing, armor, ears and tails |
+| fur.js | Fur shading, blended body shapes and fitted armor plates |
 | hardware.js | Castings, face masks, hydraulics, fasteners and cables |
 | oil.js | Liquid trails, impact sprays and merging reflective pools |
 | wreck.js | Detached robot geometry, broken lines, shadows and contact sounds |

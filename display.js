@@ -2,6 +2,7 @@ import { makeOil } from './oil.js'
 import { makeWreck } from './wreck.js'
 import { makeImpacts } from './impact.js'
 import { reactor } from './reactor.js'
+import { animals } from './beast.js'
 import { CONTACT, smooth } from './finisher.js'
 import { defense } from './combat.js'
 import * as T from 'three'
@@ -32,10 +33,11 @@ export function display(container, image) {
     follow = V(),
     zoom = 0,
     wasShared = false
+  let furry = false
   function select(f, alt) {
-    const key = f.model + (alt ? 4 : 0)
+    const key = f.model + (alt ? 4 : 0) + (furry ? 8 : 0)
     if (cache.has(key)) return cache.get(key)
-    const robot = createRobot(scene, f.model, alt),
+    const robot = createRobot(scene, f.model, alt, furry),
       panels = suit(robot),
       hands = makeHands(scene, robot)
     const cam = new T.PerspectiveCamera(63, 1, 0.06, 85)
@@ -53,7 +55,7 @@ export function display(container, image) {
     )
     glow.position.set(0.407, 0.021, 0)
     glow.scale.set(0.47, 0.285, 1)
-    robot.head.add(glow)
+    if (!furry) robot.head.add(glow)
     const entry = { robot, panels, hands, cam, shadow, feet, glow }
     cache.set(key, entry)
     return entry
@@ -65,6 +67,7 @@ export function display(container, image) {
     split = false,
     vertical = false,
     sparks = [],
+    tufts = [],
     burst = 0
   function resize(duel) {
     W = container.clientWidth
@@ -101,6 +104,16 @@ export function display(container, image) {
       })
     }
   }
+  // Loose fur drifts down where the robots would spray oil.
+  function shed(p, i, count, power = 1) {
+    const { fur, pale } = animals[models[i].robot.model]
+    for (let n = 0; n < count; n++) {
+      const v = V(rand() - 0.5, rand() - 0.3, rand() - 0.5)
+        .normalize()
+        .multiplyScalar(power * (0.7 + rand() * 2.1))
+      tufts.push({ p: p.clone(), v, t: 0.7 + rand() * 0.8, spin: rand() * 6, size: 0.05 + rand() * 0.07, color: rand() < 0.6 ? fur : pale })
+    }
+  }
   const contacts = []
   function impact(...contact) {
     contacts.push(contact)
@@ -118,8 +131,9 @@ export function display(container, image) {
     shower(p, guarded?28:type==='powerKick'?73:49, guarded?1.05:type==='powerKick'?1.64:1.21, guarded)
     if(type==='lowKick' && !guarded)shower(p,17,.68,true)
     if (broken) shower(p, 85, 1.78)
-    if (broken && part !== 'head' && !result?.finisher) oil.burst(point(i, part), V(0, 0.76, 0.37), 0.6)
-    if (!fighters[i].shell && !guarded && !result?.finisher) {
+    if (furry && !guarded) shed(p, i, result?.finisher ? 46 : broken ? 24 : 9, result?.finisher ? 2 : 1.1)
+    if (!furry && broken && part !== 'head' && !result?.finisher) oil.burst(point(i, part), V(0, 0.76, 0.37), 0.6)
+    if (!furry && !fighters[i].shell && !guarded && !result?.finisher) {
       const f = fighters[i]
       oil.burst(
         point(i, 'body'),
@@ -223,6 +237,26 @@ export function display(container, image) {
       ctx.fillStyle = g
       ctx.fillRect(0, 0, width, height)
     }
+    for (const s of tufts) {
+      const a = s.p.clone().project(cam)
+      if (Math.abs(a.z) > 1 || Math.abs(a.x) > 1.1 || Math.abs(a.y) > 1.1) continue
+      const depth = s.p.distanceTo(cam.position) * 2 * Math.tan((cam.fov * PI) / 360)
+      const r = (s.size / depth) * height
+      ctx.save()
+      ctx.translate((a.x + 1) * width * 0.5, (1 - a.y) * height * 0.5)
+      ctx.rotate(s.spin)
+      ctx.globalAlpha = clamp(s.t * 2.2) * 0.9
+      ctx.strokeStyle = '#' + s.color.toString(16).padStart(6, '0')
+      ctx.lineWidth = Math.max(0.7, r * 0.16)
+      ctx.lineCap = 'round'
+      ctx.beginPath()
+      for (let k = -2; k <= 2; k++) {
+        ctx.moveTo(0, r * 0.5)
+        ctx.quadraticCurveTo(k * r * 0.12, 0, k * r * 0.3, -r * (0.75 - Math.abs(k) * 0.12))
+      }
+      ctx.stroke()
+      ctx.restore()
+    }
     ctx.globalCompositeOperation = 'lighter'
     strokes(cam, width, height, f.i)
     for (let s of sparks) {
@@ -259,6 +293,15 @@ export function display(container, image) {
       s.t -= dt
       s.p.addScaledVector(s.v, dt)
       s.v.y -= dt * 13
+      return s.t > 0
+    })
+    tufts = tufts.filter((s) => {
+      s.t -= dt
+      s.v.multiplyScalar(Math.exp(-dt * 3.2))
+      s.v.y -= dt * 2.4
+      s.p.addScaledVector(s.v, dt)
+      s.p.y = Math.max(0.05, s.p.y)
+      s.spin += dt * 2
       return s.t > 0
     })
     const dist = Math.hypot(fighters[0].x - fighters[1].x, fighters[0].z - fighters[1].z)
@@ -324,13 +367,15 @@ export function display(container, image) {
       }
       r.updateShell(f, dt)
       if (!f.shell && !f.destroyed && rand() < dt * 5) shower(point(f.i, 'body'), 5, 0.49, true)
-      if (f.destroyed && shot && shot.t >= CONTACT + 0.224 && !wreck.active)
+      if (f.destroyed && shot && shot.t >= CONTACT + 0.224 && !furry && !wreck.active)
         wreck.release(r, f, fighters[1 - f.i], shot.spec)
       if (f.destroyed && wreck.active) {
         r.base.visible = shadow.visible = false
         for (const mark of feet) mark.visible = false
         continue
       }
+      // Furry fighters are knocked down in one piece and never leak.
+      if (furry) continue
       if (!f.shell || f.armor.body < 28) {
         const back = f.armor.body < 28 && !f.shell
         const flow = f.hp <= 38 ? 1 : 0.65
@@ -529,6 +574,7 @@ export function display(container, image) {
     }
   }
   return {
+    cast: (on) => (furry = on),
     resize,
     render,
     impact,
@@ -540,6 +586,7 @@ export function display(container, image) {
       oil.clear()
       for (const m of cache.values()) m.robot.resetShell()
       sparks = []
+      tufts = []
       trails.forEach((a) => (a.length = 0))
       contacts.length = 0
       zoom = 0
