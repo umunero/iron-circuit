@@ -305,7 +305,9 @@ export function display(container, image) {
       return s.t > 0
     })
     const dist = Math.hypot(fighters[0].x - fighters[1].x, fighters[0].z - fighters[1].z)
-    const shared = mode === 0 || preview >= 1 || !!shot || wreck.active
+    // Stay in the shared view after a finisher, whether or not it leaves wreckage.
+    const shared =
+      mode === 0 || preview >= 1 || !!shot || wreck.active || fighters.some((f) => f.destroyed)
     for (const [idx, f] of fighters.entries()) {
       const old = models[idx],
         m = select(f, idx === 1 && f.model === fighters[0].model)

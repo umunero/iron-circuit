@@ -134,9 +134,13 @@ function recast(on, quiet = false) {
   if (state !== 'ready') return
   furry = on
   view.cast(on)
-  try {
-    localStorage.setItem('cast', on ? 'furry' : 'robots')
-  } catch {}
+  // A #furry link opens that cast without replacing the player's saved choice.
+  if (!quiet) {
+    sound('tap')
+    try {
+      localStorage.setItem('cast', on ? 'furry' : 'robots')
+    } catch {}
+  }
   for (const b of $$('[data-cast]')) {
     const active = furry === (b.dataset.cast === 'furry')
     b.classList.toggle('on', active)
@@ -144,7 +148,6 @@ function recast(on, quiet = false) {
   }
   id('arena').setAttribute('aria-label', on ? 'Furry combat ring' : 'Robot combat ring')
   updateSelect()
-  if (!quiet) sound('tap')
 }
 function choose(i, dir) {
   if (state !== 'ready') return
