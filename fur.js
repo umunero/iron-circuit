@@ -9,7 +9,30 @@ export const SHELLS = matchMedia('(pointer: coarse)').matches ? 8 : 12
 const DEPTH = SHELLS.toFixed(1)
 
 const surface = new T.MeshStandardMaterial({ vertexColors: true, metalness: 0 })
-export function furSurface(data) {
+// Tails flex in the vertex shader. Every point turns with its distance from the root:
+// xy hold the sideways and upward curl, z and w a wave that travels to the tip.
+const CURL = `uniform vec4 bend;
+vec3 curl(vec3 v, float s) {
+  float a = s * (bend.x + bend.z * sin(3.6 * s - bend.w)), b = s * bend.y;
+  v = vec3(cos(a) * v.x + sin(a) * v.z, v.y, cos(a) * v.z - sin(a) * v.x);
+  return vec3(cos(b) * v.x - sin(b) * v.y, sin(b) * v.x + cos(b) * v.y, v.z);
+}
+`
+const flex = (s, bend) => {
+  s.uniforms.bend = bend
+  s.vertexShader =
+    CURL +
+    s.vertexShader
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n  objectNormal = curl(objectNormal, length(position));')
+      .replace('#include <project_vertex>', 'transformed = curl(transformed, length(position));\n#include <project_vertex>')
+}
+export function flexShadow(bend) {
+  const mat = new T.MeshDepthMaterial()
+  mat.onBeforeCompile = (s) => flex(s, bend)
+  mat.customProgramCacheKey = () => 'tail shadow'
+  return mat
+}
+export function furSurface(data, bend) {
   const mat = surface.clone()
   // Strand edges resolve through multisampling. Leave the canvas alpha opaque.
   mat.alphaToCoverage = true
@@ -80,7 +103,14 @@ float noise3(vec3 p) {
   #include <opaque_fragment>`,
         )
   }
-  mat.customProgramCacheKey = () => 'fur'
+  if (bend) {
+    const soft = mat.onBeforeCompile
+    mat.onBeforeCompile = (s) => {
+      soft(s)
+      flex(s, bend)
+    }
+  }
+  mat.customProgramCacheKey = () => (bend ? 'tail' : 'fur')
   return mat
 }
 

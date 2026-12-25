@@ -367,6 +367,13 @@ export function display(container, image) {
         mark.position.y=.014
         mark.rotation.set(-PI/2,-f.angle,0,'YXZ')
       }
+      if (furry) {
+        // The shadow belongs to the body, which may be in the air or laid out on the mat.
+        const body = r.torso.localToWorld(V(0, 0.4, 0))
+        shadow.position.x = mix(shadow.position.x, body.x, f.fall)
+        shadow.position.z = mix(shadow.position.z, body.z, f.fall)
+        shadow.material.opacity /= 1 + Math.max(0, r.root.position.y) * (1 - f.fall)
+      }
       r.updateShell(f, dt)
       if (!f.shell && !f.destroyed && rand() < dt * 5) shower(point(f.i, 'body'), 5, 0.49, true)
       if (f.destroyed && shot && shot.t >= CONTACT + 0.224 && !furry && !wreck.active)

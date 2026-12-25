@@ -44,6 +44,50 @@ export const signatures = [
     push: 1.94,
   },
 ]
+// The animals trade the machines' combinations for their own, kicks included.
+export const instincts = [
+  {
+    name: 'Full Moon',
+    beats: [
+      [0.27, 'jab'],
+      [0.56, 'cross'],
+      [CONTACT, 'upper'],
+    ],
+    lift: 1.05,
+    push: 1.12,
+  },
+  {
+    name: 'Claw Storm',
+    beats: [
+      [0.22, 'jab'],
+      [0.45, 'cross'],
+      [0.67, 'jab'],
+      [CONTACT, 'cross'],
+    ],
+    lift: 0.42,
+    push: 1.62,
+  },
+  {
+    name: 'Sand Devil',
+    beats: [
+      [0.24, 'jab'],
+      [0.53, 'lowKick'],
+      [CONTACT, 'powerKick'],
+    ],
+    lift: 0.8,
+    push: 1.46,
+  },
+  {
+    name: 'Avalanche',
+    beats: [
+      [0.52, 'powerKick'],
+      [CONTACT, 'cross'],
+    ],
+    lift: 0.56,
+    push: 1.94,
+  },
+]
+const struck = { cross: 'body', powerKick: 'body', lowKick: 'leftLeg' }
 export function canFinish(fs) {
   const who = roundWinner(fs)
   return who >= 0 && !fs[1 - who].hp && !fs[1 - who].shell && fs[who].hp > 0 ? who : -1
@@ -94,10 +138,10 @@ export function waitPose(fs, who, time) {
     }
 }
 // Track the two bodies in a ring-local frame. Contact stays continuous even in a corner.
-export function choreography(fs, who, events) {
+export function choreography(fs, who, events, moves = signatures) {
   const a = fs[who],
     b = fs[1 - who],
-    spec = signatures[a.model]
+    spec = moves[a.model]
   standDown(fs)
   angle(a, b)
   const ax = a.x,
@@ -139,7 +183,7 @@ export function choreography(fs, who, events) {
     const [hit, type] = beats[n],
       final = hit === CONTACT
     if (n !== lastBeat) {
-      punch = { type, short: true, hit: false, wind: 0, extend: 0 }
+      punch = { type, short: true, final, hit: false, wind: 0, extend: 0 }
       lastBeat = n
     }
     const start = n ? beats[n - 1][0] + Math.min(0.14, (hit - beats[n - 1][0]) * 0.48) : 0
@@ -151,6 +195,8 @@ export function choreography(fs, who, events) {
     punch.wind = smooth((t - start) / (release - start)) * (1 - reach)
     punch.extend = reach * (1 - end)
     punch.hit = t >= hit
+    punch.lead = clamp((t - start) / (hit - start))
+    punch.after = Math.max(0, t - hit)
     a.attack = end >= 1 ? null : punch
     a.dip = punch.wind * (type === 'upper' ? 0.82 : 0.35)
     shot.charge = final && t < hit ? 0.22 + 0.78 * smooth((t - start) / (hit - start)) : 0
@@ -159,7 +205,8 @@ export function choreography(fs, who, events) {
       const isLast = beat === CONTACT
       if (prior < beat - 0.095 && t >= beat - 0.095) events.sound('swish', who, move)
       if (t >= beat && prior < beat) {
-        events.impact(b.i, move === 'cross' ? 'body' : 'head', false, isLast, move, {
+        b.blow = move
+        events.impact(b.i, struck[move] || 'head', false, isLast, move, {
           combo: i + 1,
           finisher: isLast,
         })
