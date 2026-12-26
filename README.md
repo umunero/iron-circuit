@@ -43,7 +43,18 @@ You can also hold the on-screen controls. Press **P** to pause and choose **Figh
 
 ## Furry fighters
 
-Press **C** on the select screen, or use the **Robots / Furry** switch, to swap the machines for animals. Vector becomes a wolf, Havoc a tiger, Volt a fennec fox and Onyx a bear. They keep the same ratings, moves and hit ranges. Armor still breaks off, but finishers end in a knockdown: furry fighters stay in one piece and shed fur instead of oil. The choice is remembered, and adding `#furry` to the address opens the game with them selected.
+Press **C** on the select screen, or use the **Robots / Furry** switch, to swap the machines for animals. The choice is remembered, and adding `#furry` to the address opens the game with them selected.
+
+The animals keep the robots' ratings, strike timing, reach and damage, so neither cast has an edge. The way they move is their own: stance, footwork, the path of every strike, how they take a hit, how they celebrate and how they go down.
+
+| Fighter | Animal | Fighting style | Finisher | Sequence |
+| --- | --- | --- | --- | --- |
+| Vector | Wolf | Low and nose first, lunging into every strike | Full Moon | A jab and a cross, a howl, then an uppercut that leaves the mat. |
+| Havoc | Tiger | Wide stance, rolling shoulders and raking paws | Claw Storm | Three swipes, a roar, then a pounce with both paws. |
+| Volt | Fennec fox | Always bouncing, with spins and flying kicks | Sand Devil | A jab and a low kick, then a double spin into a flying kick. |
+| Onyx | Bear | Reared up, swaying and stamping | Avalanche | A push kick, a bellow at full height, then both paws come down. |
+
+They sound different too. Motors and clanging metal give way to growls, yelps, howls, soft paws and padded thuds, and a clean block knocks like wood instead of chiming. Armor still breaks off, but a finisher ends in a knockdown: furry fighters stay in one piece and shed fur instead of oil.
 
 ## Armor and finishers
 
@@ -57,6 +68,8 @@ When one core reaches zero, the winner has **4 seconds** to press **R** (P1) or 
 | Havoc | Skybreaker | A body shot sets up an uppercut that launches the rival into the air. |
 | Volt | Arc Flash | Three fast strikes lead into a charged uppercut. |
 | Onyx | Aftershock | An uppercut lifts the opponent before a heavy cross drives them back. |
+
+These are the robots' finishers. The animals have [their own](#furry-fighters).
 
 ## Oil leaks and wreckage
 
@@ -122,7 +135,10 @@ Open the resulting **dist/Iron Circuit.html**. The root index.html file is a bui
 | reactor.js | Charged fist, lightning and shockwaves |
 | feedback.js | Guard state, impact results, combo and armor notices |
 | fighter.js | Robot parts, first-person gloves and joint poses |
-| beast.js | Furry fighters: anatomy, markings, clothing, armor, ears and tails |
+| beast.js | Furry fighters: anatomy, markings, clothing, armor, faces and tails |
+| prowl.js | How each animal moves: stance, footwork, strikes, reactions, wins and knockdowns |
+| prowl.test.js | Checks on the animals' poses, finishers and sounds |
+| joints.js | Joint solving shared by both casts |
 | fur.js | Fur shading, blended body shapes and fitted armor plates |
 | hardware.js | Castings, face masks, hydraulics, fasteners and cables |
 | oil.js | Liquid trails, impact sprays and merging reflective pools |
@@ -135,6 +151,7 @@ Open the resulting **dist/Iron Circuit.html**. The root index.html file is a bui
 | debris.js | Flying armor fragments and collisions with the ring floor |
 | ring.js | Ring, floor, lighting and crowd backdrop |
 | sound.js | Synthesized sound effects |
+| voice.js | Animal voices, paws and padded blows |
 | style.css | HUD and controls for desktop and touch |
 | build.mjs | Standalone HTML bundler |
 

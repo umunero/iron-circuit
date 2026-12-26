@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { canFinish, choreography, CONTACT, LENGTH, signatures } from './finisher.js'
+import { canFinish, choreography, CONTACT, instincts, LENGTH, signatures } from './finisher.js'
 import { fighter, step, defense, roundWinner, strikes } from './combat.js'
 
 const zones = ['head', 'body', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg']
@@ -364,9 +364,11 @@ test('One shatter sound per fighter even on a simultaneous armor burst', () => {
   assert.equal(a.hp, b.hp)
   assert(a.hp < 100)
 })
-test('All four specials land once from either side without moving through a corner or reviving the target', () => {
-  for (let model = 0; model < 4; model++)
-    for (let side = 0; side < 2; side++) {
+test('Every special, robot or animal, lands once from either side without moving through a corner or reviving the target', () => {
+  for (const set of [signatures, instincts])
+    for (let n = 0; n < 8; n++) {
+      const model = n % 4,
+        side = n >> 2
       const fs = [fighter(0, null, model), fighter(1, null, model)]
       const a = fs[side],
         b = fs[1 - side]
@@ -379,7 +381,7 @@ test('All four specials land once from either side without moving through a corn
       const seq = choreography(fs, side, {
         sound: (code) => sound.push(code),
         impact: (...args) => impacts.push(args),
-      })
+      }, set)
       for (let n = 0; n < 150; n++) {
         const t = (n * LENGTH) / 149
         seq.play(t)
@@ -391,7 +393,7 @@ test('All four specials land once from either side without moving through a corn
       }
       assert.equal(b.fall, 1)
       assert.equal(a.attack, null)
-      assert.equal(impacts.length, signatures[model].beats.length)
+      assert.equal(impacts.length, set[model].beats.length)
       assert.equal(impacts.filter((x) => x[5].finisher).length, 1)
       assert.equal(sound.filter((x) => x === 'overload').length, 1)
     }

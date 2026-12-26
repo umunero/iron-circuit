@@ -1,6 +1,7 @@
 import {
   choreography,
   signatures,
+  instincts,
   canFinish,
   standDown,
   waitPose,
@@ -81,7 +82,7 @@ function aimLabels(i){
  setText(pad.low.querySelector('span'),dir?prefix+'leg':'Low kick')
 }
 import { fighter, strikes, step, roundWinner, partKeys,partNames } from './combat.js'
-import { sound, toggle, unlock,updateAmbience } from './sound.js'
+import { herd, sound, toggle, unlock,updateAmbience } from './sound.js'
 import { clamp, mix } from './metal.js'
 let inputs = [new Set(), new Set()],
   sources = new Map(),
@@ -134,6 +135,7 @@ function recast(on, quiet = false) {
   if (state !== 'ready') return
   furry = on
   view.cast(on)
+  herd(on ? picks : null)
   // A #furry link opens that cast without replacing the player's saved choice.
   if (!quiet) {
     sound('tap')
@@ -317,6 +319,7 @@ function start(next = false) {
   update()
   sound('tap')
 }
+const finishers = () => (furry ? instincts : signatures)
 const specialEvents = { sound, impact: (...args) => view.impact(...args) }
 function closeFinish() {
   cinema = null
@@ -353,7 +356,7 @@ function knockout() {
   document.body.classList.add('opportunity')
   setText(id('finishKey'), winner ? 'I' : 'R')
   setText(id('pilot'), (cpu ? 'CPU' : 'P' + (winner + 1)) + '  /  ' + a.spec.name)
-  setText(id('finishName'), signatures[a.model].name)
+  setText(id('finishName'), finishers()[a.model].name)
   sound('ready', winner)
 }
 function activate(who) {
@@ -362,7 +365,7 @@ function activate(who) {
   freeze = 0
   stageTime = 0
   state = 'cinematic'
-  cinema = choreography(fighters, winner, specialEvents)
+  cinema = choreography(fighters, winner, specialEvents, finishers())
   document.body.classList.remove('opportunity')
   document.body.classList.add('cinematic')
   id('finisher').hidden = true

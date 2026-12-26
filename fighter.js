@@ -16,6 +16,8 @@ import { makeShell, reactor, shoulderJoint } from './shell.js'
 import { defense } from './combat.js'
 import { beastParts } from './beast.js'
 import { furSurface } from './fur.js'
+import { prowl } from './prowl.js'
+import { elbow, fatigue, isKick, limb, segment } from './joints.js'
 import * as T from 'three'
 import {
   Piece,
@@ -541,26 +543,8 @@ function leg(root, M, S, H, L, cpu, s, rig) {
   cover.end()
   return { thigh: thigh.end(), shin: shin.end(), foot: foot.end() }
 }
-function segment(node, from, to, length, invert = false) {
-  const d = to.clone().sub(from)
-  node.position.copy(from)
-  node.scale.set(invert ? -1 : 1, d.length() / length, 1)
-  node.rotation.set(Math.atan2(d.z, Math.hypot(d.x, d.y)), 0, -Math.atan2(d.x, d.y), 'ZXY')
-}
-function elbow(a, b, pole, lenA, lenB) {
-  const d = b.clone().sub(a),
-    len = Math.max(0.001, d.length())
-  d.divideScalar(len)
-  const proj = (len * len + lenA * lenA - lenB * lenB) / (2 * len)
-  pole.addScaledVector(d, -pole.dot(d)).normalize()
-  return a
-    .clone()
-    .addScaledVector(d, proj)
-    .addScaledVector(pole, Math.sqrt(Math.max(0.0005, lenA * lenA - proj * proj)))
-}
-const isKick = (a) => a?.type === 'lowKick' || a?.type === 'powerKick'
-const limb = (s, kind) => (s < 0 ? 'left' : 'right') + kind
-const fatigue = (f, s, kind) => clamp((69 - (f.armor[limb(s, kind)] ?? 100)) / 69) ** 1.35
+// Where a paw landed. The struck fighter reels away from it instead of dragging it along.
+const touch = (a, p) => (a.hit ? (a.touch ??= p.clone()) : p)
 
 // A knee folds forward when chambering and up at extension. Aim the toe
 // against the shin or drive the pad of the sole into the chest/forearm.
@@ -580,8 +564,9 @@ function resolveKick(r, o, f, other) {
   const hitPoint = low
     ? o.sides[targetSide].shin.localToWorld(V(0.28, 0.095, 0))
     : guard
-      ? o.root.localToWorld(V(1.14, 2.646, -0.411))
+      ? o.root.localToWorld(o.brace?.(true).setZ(-0.3) ?? V(1.14, 2.646, -0.411))
       : o.torso.localToWorld(V(0.63, 0.886, 0.057))
+  if (r.swing) hitPoint.copy(touch(a, hitPoint))
   const target = r.root.worldToLocal(hitPoint)
   // The foot rotates independently of the shin so its broad steel sole
   // rises for a push kick and the tapered toe leads the lower sweep.
@@ -600,7 +585,8 @@ function resolveKick(r, o, f, other) {
   const reach = target.sub(anchor).clampLength(0, 1.674).add(anchor)
   shoe.lerp(reach, ext)
   const flank = low && !targetSide ? Math.sign(reach.z) || s : s
-  shoe.z += flank * Math.sin(ext * PI) * (low ? 0.24 : 0.125)
+  if (r.swing) shoe.add(r.swing(a, s))
+  else shoe.z += flank * Math.sin(ext * PI) * (low ? 0.24 : 0.125)
   shoe.y = Math.max(shoe.y, 0.285 + 0.52 * Math.abs(Math.min(0, Math.sin(pitch))))
   const pole = V(1 - 0.92 * ext, 0.51 * waiting + ext, s * (0.24 + 0.29 * fold))
   const knee = elbow(anchor, shoe, pole, 0.776, 0.774)
@@ -649,7 +635,10 @@ export function createRobot(scene, model, alt = false, furry = false) {
     torso.scale.set(1.114, 1.024, 1.16)
   }
   const eye = V(0.35, 0.04, 0.15)
+  const motion = beast && prowl(model, { root, hips, torso, head, sides, ...beast.nodes })
   function pose(f, t, preview = 0) {
+    base.position.x = f.x
+    if (motion) return motion.pose(f, t, preview)
     const { walk, stride, attack: a, guard: g, recoil: hit, dip, fall, stun, win, evade } = f
     const phase = t * (model === 2 ? 5.25 : cpu ? 3.9 : 4.65) + (f.i ? 1.75 : 0),
       breath = Math.sin(phase),
@@ -713,7 +702,6 @@ export function createRobot(scene, model, alt = false, furry = false) {
       hit * 0.195 -
       0.08 * g +
       0.063 * walk * step
-    base.position.x = f.x
     root.position.set(0, 0, 0)
     root.rotation.z = 0
     hips.position.set(px * 0.44 + drive, py, weight)
@@ -866,7 +854,6 @@ export function createRobot(scene, model, alt = false, furry = false) {
       fist.scale.setScalar(size)
       pad.scale.setScalar([0.896, 0.935, 0.906, 0.981][model])
     }
-    beast?.animate(f, t)
   }
   function connect() {
     for (const { s, upper, lower, fist, anchor, load, ext } of sides) {
@@ -897,7 +884,11 @@ export function createRobot(scene, model, alt = false, furry = false) {
     sides,
     eye,
     pose,
-    connect,
+    connect: motion?.connect ?? connect,
+    swing: motion?.swing,
+    glimpse: motion?.glimpse,
+    brace: motion?.brace,
+    chin: motion?.chin,
     updateShell: rig.updateShell,
     resetShell: rig.resetShell,
   }
@@ -916,7 +907,8 @@ export function suit(robot) {
   const coats = {}
   function bind(part, k) {
     part.traverse((o) => {
-      if (o.geometry?.attributes.pelt) o.material = coats[k] ??= furSurface(panels[k].userData)
+      const { bend } = o.userData
+      if (o.geometry?.attributes.pelt) o.material = coats[bend ? 'tail' : k] ??= furSurface(panels[k].userData, bend)
       if (o.geometry?.attributes.finish) o.material = panels[k]
     })
   }
@@ -1002,14 +994,18 @@ export function makeHands(scene, robot) {
         0.19 * f.stun
       pos.y -= fatigue(f, s, 'Arm') * 0.215 * (1 - g) * (1 - ext) + 0.13 * k
       pos.x += s * 0.24 * k
-      pos.y -= load * (scoop ? 0.483 : 0.163)
-      pos.x += s * 0.145 * load
+      const glimpse = robot.glimpse?.(f, s, t)
+      if (glimpse) pos.add(glimpse)
+      else {
+        pos.y -= load * (scoop ? 0.483 : 0.163)
+        pos.x += s * 0.145 * load
+      }
       const chest = a?.type === 'cross'
       const throwHeight = chest ? -0.259 : scoop ? 0.461 : 0.349
       const aimed = chest && a.targetPart?.endsWith('Arm')
       const aimX = aimed ? (a.targetPart === 'leftArm' ? 0.55 : -0.55) : s * 0.115
       pos.lerp(V(aimX, throwHeight - (aimed ? 0.15 : 0), -clamp(dist - 1.286, 1.32, 2.613)), ext)
-      pos.y -= scoop ? 0.47 * Math.sin(ext * PI) : 0
+      pos.y -= scoop && !glimpse ? 0.47 * Math.sin(ext * PI) : 0
       pos.y -= f.fall * 1.56
       const start = V(s * (lateral * 0.91 + 0.293) * (1 - ext * 0.32), -1.176 + ext * 0.301, -0.443)
       const delta = pos.clone().sub(start)
@@ -1077,8 +1073,8 @@ export function solveArms(robots, fs, showcase) {
           const aimArm = chest && a.targetPart?.endsWith('Arm')
           const arm = aimArm ? o.sides[a.targetPart === 'leftArm' ? 1 : 0] : null
           const p = guarded
-            ? V(1.433 + other.guard * 0.039, chest ? 2.761 : 3.18, 0)
-            : proxy.localToWorld(chest ? V(0.665, 1.097, 0.012) : V(0.381, 0.001, 0))
+            ? (o.brace?.(chest) ?? V(1.433 + other.guard * 0.039, chest ? 2.761 : 3.18, 0))
+            : proxy.localToWorld(chest ? V(0.665, 1.097, 0.012) : (o.chin?.clone() ?? V(0.381, 0.001, 0)))
           if (aimArm) {
             // Reach the outer forearm at its hydraulic cuff. Recreate the
             // opposing elbow prior to solving the hands so the selected
@@ -1089,6 +1085,7 @@ export function solveArms(robots, fs, showcase) {
             p.x += 0.277
             o.root.localToWorld(p)
           } else if (guarded) o.root.localToWorld(p)
+          if (r.swing) p.copy(touch(a, p))
           r.root.worldToLocal(p)
           const rHand = fist.scale.x * (upper ? 0.332 : 0.379)
           const tx = clamp(p.x - rHand, 1.145, upper ? 2.207 : 2.566)
@@ -1098,10 +1095,16 @@ export function solveArms(robots, fs, showcase) {
           if (aimArm) target.z = p.z
           else if (guarded) target.z = s * 0.254
           w.lerp(target, ext)
-          if (guarded && upper) w.z += s * 0.28 * Math.sin(PI * ext)
-          if (upper) w.y -= Math.sin(PI * ext) * 0.451
-          // Keep the glove outside its own collar.
-          w.x = Math.max(w.x, 0.94)
+          if (r.swing) {
+            // A paw comes in on its own arc and carries on through after it lands.
+            w.add(r.swing(a, s))
+            w.x = Math.max(w.x, 0.94 * clamp(ext * 2.4))
+          } else {
+            if (guarded && upper) w.z += s * 0.28 * Math.sin(PI * ext)
+            if (upper) w.y -= Math.sin(PI * ext) * 0.451
+            // Keep the glove outside its own collar.
+            w.x = Math.max(w.x, 0.94)
+          }
         }
       }
       hands.push({ i, side, p: r.root.localToWorld(w.clone()), radius: fist.scale.x * 0.383 })

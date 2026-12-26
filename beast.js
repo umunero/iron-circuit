@@ -1,9 +1,9 @@
 import * as T from 'three'
-import { Pelt, blend, egg, limbShape, mirror, mount, plateGeometry } from './fur.js'
+import { Pelt, blend, egg, flexShadow, limbShape, mirror, mount, plateGeometry } from './fur.js'
 import { V, PI, clamp, mix, badge, steel, silver, graphite } from './metal.js'
 
 // The furry cast. Each animal uses the same joints, limb lengths and removable
-// armor slots as the robots, so animation, contact and damage are shared.
+// armor slots as the robots, so contact and damage are shared. prowl.js moves them.
 const col = (hex) => new T.Color(hex)
 export const animals = [
   {
@@ -51,8 +51,8 @@ export function beastParts(root, rig, model, alt, { M, S, H, L, bright }) {
   const down = V(0, -0.75, 0),
     along = V(0, 0.75, 0)
   const plate = (part, m, sdf, shape) => part.addShape(plateGeometry(sdf, shape), m)
-  const ears = []
-  let tail
+  // Everything that moves on its own within a body part.
+  const nodes = { ears: [], lids: [], jaw: new T.Group(), tail: new T.Group(), bend: { value: new T.Vector4() } }
   // Broken bands with a wandering edge. `v` runs along the body, `w` around it.
   const stripe = (v, w, count) => {
     const wave = Math.sin(v * count + 0.9 * Math.sin(w * 3.1) + 0.5 * Math.sin(w * 7.3 + v * 5))
@@ -75,10 +75,9 @@ export function beastParts(root, rig, model, alt, { M, S, H, L, bright }) {
     const band = new T.TorusGeometry(1, 0.13, 10, 48).rotateX(PI / 2).scale(...(model === 3 ? [0.4, 0.6, 0.47] : model === 2 ? [0.29, 0.6, 0.355] : [0.32, 0.6, 0.41]))
     p.add3(band.translate(-0.01, 0.19, 0), { color: trim, rough: 0.5 })
     p.end()
-    tail = new T.Group()
-    tail.position.set(-0.25, 0.06, 0)
-    p.add(tail)
-    makeTail(tail)
+    nodes.tail.position.set(-0.25, 0.06, 0)
+    p.add(nodes.tail)
+    makeTail(nodes.tail)
     return p
   }
   function makeTail(node) {
@@ -121,6 +120,10 @@ export function beastParts(root, rig, model, alt, { M, S, H, L, bright }) {
       )
     }
     p.end()
+    for (const mesh of p.children) {
+      mesh.userData.bend = nodes.bend
+      if (mesh.castShadow) mesh.customDepthMaterial = flexShadow(nodes.bend)
+    }
   }
 
   function torso() {
@@ -212,13 +215,22 @@ export function beastParts(root, rig, model, alt, { M, S, H, L, bright }) {
     const shape = blend(
       0.15,
       egg([o, 0.1, 0], [skull, skull * 0.95, skull * 1.02]),
-      limbShape([0.16 + o, snoutY + 0.03, 0], [tip, snoutY, 0], girth * 1.25, girth * (cat ? 0.86 : 0.66)),
-      limbShape([0.1 + o, -0.2, 0], [tip - 0.06, -0.165, 0], girth * 0.8, girth * 0.5),
+      cat
+        ? limbShape([0.16 + o, snoutY + 0.055, 0], [tip, snoutY + 0.03, 0], girth * 1.02, girth * 0.68)
+        : limbShape([0.16 + o, snoutY + 0.03, 0], [tip, snoutY, 0], girth * 1.25, girth * 0.66),
       ...mirror((s) => egg([0.03 + o, -0.07, s * 0.21], [cheek, cheek * 0.92, cheek * 0.95])),
       ...mirror((s) => egg([0.2 + o, 0.185, s * 0.115], [0.11, 0.06, 0.1])),
       ...(cat ? mirror((s) => egg([tip - 0.03, snoutY - 0.015, s * 0.065], [0.09, 0.075, 0.08])) : []),
       egg([-0.05 + o, -0.26, 0], [0.24, 0.17, 0.23]),
     )
+    // The lower jaw swings on its own joint. Surfaces hidden by a closed mouth show gums.
+    const chinY = cat ? -0.2 : -0.165
+    const lower = blend(
+      0.1,
+      limbShape([0.06 + o, -0.19, 0], [tip - 0.05, chinY, 0], girth * 0.84, girth * 0.52),
+      egg([tip - (cat ? 0.07 : 0.1), chinY - 0.02, 0], [0.11, 0.055, girth * 0.62]),
+    )
+    const gum = col(0x4d1820)
     const mask = (q) => {
       const side = Math.abs(q.z)
       const c = fur.clone()
@@ -242,8 +254,9 @@ export function beastParts(root, rig, model, alt, { M, S, H, L, bright }) {
       [0.02 + o, 0.0, 0],
       shape,
       {
-        color: mask,
+        color: (q) => (q.x > 0.1 + o && lower(q) < 0.004 ? gum.clone() : mask(q)),
         len: (q) => {
+          if (q.x > 0.1 + o && lower(q) < 0.004) return 0
           const face = step(0.08 + o, 0.3 + o, q.x)
           const ruff = step(0.1, 0.25, Math.abs(q.z)) * step(0.1, -0.08, q.y) * step(0.16, -0.02, q.x)
           return mix(mix(spec.len * 0.72, 0.012, face), spec.ruff, ruff * (1 - face))
@@ -252,6 +265,30 @@ export function beastParts(root, rig, model, alt, { M, S, H, L, bright }) {
       },
       { axis: 'x', rows: 52, n: 44, stretch: 1.25 },
     )
+    const hinge = V(0.03 + o, -0.14, 0),
+      placed = (q) => q.clone().add(hinge)
+    nodes.jaw.position.copy(hinge)
+    p.add(nodes.jaw)
+    const jaw = new Pelt(nodes.jaw)
+    jaw.cast(
+      [(tip - 0.06) / 2 + 0.03, -0.045, 0],
+      (q) => lower(placed(q)),
+      {
+        color: (q) => (shape(placed(q)) < 0.004 ? gum.clone() : mask(placed(q))),
+        len: (q) => (shape(placed(q)) < 0.004 ? 0 : 0.012),
+        comb: V(-0.7, -0.3, 0),
+      },
+      { axis: 'x', rows: 26, n: 26, stretch: 1.6 },
+    )
+    const gape = tip - 0.06 - hinge.x
+    const tray = (chinY - 0.19) / 2 + girth * 0.68 - hinge.y
+    jaw.ball([gape * 0.6, tray - 0.004, 0], [gape * 0.48, 0.024, girth * 0.44], { color: col(0xd4707a), rough: 0.35 }, [0, 0, (chinY + 0.19 - girth * 0.32) * 1.4], 18)
+    for (const s of [-1, 1])
+      jaw.add3(
+        new T.ConeGeometry(0.016, 0.07, 8).translate(gape * 0.9, chinY + girth * 0.5 - hinge.y + 0.02, s * girth * 0.4),
+        { color: col(0xfffaf0), rough: 0.25 },
+      )
+    jaw.end()
     // Nose, mouth and fangs
     const nose = mount([0.1 + o, snoutY + 0.02, 0], [1, 0.1, 0], shape).p
     const nw = cat ? 0.062 : 0.05
@@ -305,6 +342,16 @@ export function beastParts(root, rig, model, alt, { M, S, H, L, bright }) {
       dome(0.031, -outer * 0.009, -0.002, tiger ? 0.019 : 0.024, 0.031, 0.0165, col(0x07060a), 0.08)
       dome(0.044, outer * 0.008, 0.017, 0.0095, 0.0095, 0.006, col(0xffffff), 0.05)
       dome(0.014, 0, 0.045, 0.095, 0.026, 0.045, tiger ? col(0x1a110e) : dark, 0.75, slant * 1.25)
+      // The upper lid unrolls downward from the brow.
+      const lid = new T.Group()
+      lid.position.copy(m.p).addScaledVector(up, 0.066)
+      lid.quaternion.copy(q).multiply(new T.Quaternion().setFromAxisAngle(V(0, 0, 1), slant))
+      p.add(lid)
+      const cover = new Pelt(lid)
+      cover.ball([0, -0.066, -0.004], [0.089, 0.067, 0.056], { color: tiger ? fur : fur.clone().lerp(dark, 0.18), rough: 0.95 }, [0, 0, 0], 16)
+      cover.ball([0, -0.106, 0.022], [0.07, 0.011, 0.026], { color: col(0x120d10), rough: 0.6 }, [0, 0, 0], 12)
+      cover.end()
+      nodes.lids.push(lid)
     }
     p.end()
     for (const s of [-1, 1]) {
@@ -314,7 +361,7 @@ export function beastParts(root, rig, model, alt, { M, S, H, L, bright }) {
       node.position.copy(seat).add(V(0, -0.045, 0))
       node.rotation.set(s * lean, -s * 0.28, 0, 'YXZ')
       p.add(node)
-      ears.push({ node, s, lean })
+      nodes.ears.push({ node, s, lean })
       makeEar(node, s)
     }
     // Sparring headband and a forehead plate, thrown clear by a finisher.
@@ -536,21 +583,5 @@ export function beastParts(root, rig, model, alt, { M, S, H, L, bright }) {
     return { pad: shoulder, upper, lower, fist, thigh, shin, foot }
   }
 
-  // Ears and tail follow the mood of the fight.
-  function animate(f, t) {
-    const tense = clamp(f.guard * 0.7 + f.recoil + f.stun * 0.8 + (f.attack?.extend || 0) * 0.5 + f.fall)
-    for (const { node, s, lean } of ears) {
-      const twitch = Math.max(0, Math.sin(t * 1.7 + s * 2.1 + f.i * 1.3) - 0.93) * 3.2
-      node.rotation.set(s * (lean + tense * 0.24 + twitch * 0.35), -s * (0.28 + twitch), tense * 0.62, 'YXZ')
-    }
-    const speed = f.win ? 8.5 : 2.3
-    const swing = (0.2 + 0.28 * f.win + 0.12 * f.walk) * (1 - 0.75 * f.fall)
-    tail.rotation.set(
-      0.12 * Math.sin(t * speed * 0.5),
-      swing * Math.sin(t * speed + f.i * 1.9),
-      0.07 * Math.sin(t * 1.4 + 1) - 0.34 * f.win - 0.28 * f.walk - (model === 2 ? 0.5 : 0.85) * f.fall + 0.25 * f.guard,
-      'YXZ',
-    )
-  }
-  return { hips, torso, head, side, animate }
+  return { hips, torso, head, side, nodes }
 }

@@ -1,6 +1,6 @@
 import * as T from 'three'
-export const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z)
-export const PI = Math.PI
+import { V, PI } from './joints.js'
+export { V, PI }
 export { clamp, mix } from './math.js'
 export function seeded(seed) {
   return () => ((seed = (Math.imul(seed, 1664525) + 1013904223) | 0) >>> 0) / 4294967296

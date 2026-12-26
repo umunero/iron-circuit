@@ -1,10 +1,16 @@
+import { roar } from './voice.js'
 let ac,
   master,
   buffer,
   channels,
   stands,
   crowd,
-  muted = false
+  muted = false,
+  pack = null
+// Furry fighters have voices instead of motors. Takes each side's model, or null for robots.
+export function herd(models) {
+  pack = models
+}
 export function unlock() {
   if (!window.AudioContext) return
   if (ac) {
@@ -202,6 +208,8 @@ export function sound(name, player, type) {
       synth(pitch * 2.71, pitch * 2.58, 0.23, amp * 0.054, 'sine', wait, 0.002, out)
     }
   }
+  const side = (i) => channels[i] || channels[2]
+  if (pack && roar({ ac, buffer, now, synth, near: side, middle: channels[2] }, name, player, pack, type)) return
   const power = type === 'powerKick',
     kick = power || type === 'lowKick'
   const weight = kick ? (power ? 1.55 : 1.19) : type === 'upper' ? 1.36 : type === 'cross' ? 1.1 : 0.86
